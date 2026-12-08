@@ -76,6 +76,7 @@ class ProcessorAQA(Processor):
                 self.save_model_weight(dict=save_dict)
 
         self.logger.info("Finish training.", level=1)
+        self.report_missing_data()
 
     def eval(self, evaluator, epoch):
         """
@@ -143,6 +144,7 @@ class ProcessorAQA(Processor):
             self.logger.info(f"- Performance profiling skipped: {type(error).__name__}: {error}")
 
         self.logger.info("Finish testing.", level=1)
+        self.report_missing_data()
         self.model.train(status)
 
     def process(self):

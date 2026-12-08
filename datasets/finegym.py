@@ -9,6 +9,7 @@ ids come from the JSONL files generated under ``Data/FineGym-AQA``.
 
 from __future__ import annotations
 
+import csv
 import json
 import os
 import random
@@ -31,6 +32,7 @@ class FineGym(torch.utils.data.Dataset):
         self._log(f"- {self.phase} dataset loading")
 
         resolution = getattr(args, "resolution", 224)
+        self.resolution = resolution
         self.transforms = get_video_trans(self.phase, resolution=resolution)
         self.length = args.frame_length
         self.data_root = str(args.data_root)
@@ -145,12 +147,57 @@ class FineGym(torch.utils.data.Dataset):
             )
         if wrong_event:
             self._log(f"- Skipped {wrong_event} samples outside event_ids={self.event_ids}")
+        samples = self._filter_existing_videos(samples)
         if not samples:
             raise RuntimeError(
                 f"No usable FineGym samples for phase={self.phase}, "
-                f"score_type={self.score_type}, usingDD={self.usingDD}"
+                f"score_type={self.score_type}, usingDD={self.usingDD}. "
+                f"Check that the video files exist under {self.data_root!r}."
             )
         return samples
+
+    def _record_missing(self, sample_id, reason):
+        """Append a skipped-sample record to the run-level report file.
+
+        Safe to call from the main process or from DataLoader workers: each
+        record is a single small append write, so concurrent workers do not
+        interleave lines on POSIX. A missing report path simply disables
+        recording (used by unit tests that build a bare dataset).
+        """
+        path = getattr(self.args, "missing_data_file", None)
+        if not path:
+            return
+        try:
+            with open(path, "a", newline="", encoding="utf-8") as f:
+                csv.writer(f).writerow([self.phase, sample_id, reason])
+        except Exception:
+            pass
+
+    def _filter_existing_videos(self, samples):
+        """Drop samples whose video file is absent, so training never aborts.
+
+        Missing files are recorded to the run report and summarized once all
+        epochs finish (see ``Processor.report_missing_data``).
+        """
+        kept = []
+        for record in samples:
+            try:
+                self.resolve_video_path(record)
+                kept.append(record)
+            except FileNotFoundError:
+                self._record_missing(record.get("sample_id", "?"), "video_not_found")
+            except Exception as error:  # pragma: no cover - defensive
+                self._record_missing(
+                    record.get("sample_id", "?"),
+                    f"path_error:{type(error).__name__}",
+                )
+        dropped = len(samples) - len(kept)
+        if dropped:
+            self._log(
+                f"- Dropped {dropped} sample(s) in phase={self.phase} whose video "
+                f"file is missing; they will be reported at the end of the run."
+            )
+        return kept
 
     def _build_video_index(self):
         """Index nested event directories lazily, without touching the labels."""
@@ -233,7 +280,30 @@ class FineGym(torch.utils.data.Dataset):
                 break
         return frames
 
+    def _zero_video(self):
+        """A black clip run through the same transform pipeline as real data.
+
+        Used only as a last-resort fallback for files that exist but cannot be
+        decoded, so a corrupt clip never aborts the whole epoch.
+        """
+        black = Image.new("RGB", (self.resolution, self.resolution))
+        return self.transforms([black] * self.length)
+
     def load_video(self, record):
+        try:
+            return self._load_video_once(record)
+        except Exception as error:
+            # The existence filter already passed, so this is a corrupt /
+            # truncated container. Record it and return a neutral clip instead
+            # of raising, which would propagate through the DataLoader and
+            # abort the entire run.
+            self._record_missing(
+                record.get("sample_id", "?"),
+                f"decode_error:{type(error).__name__}",
+            )
+            return self._zero_video()
+
+    def _load_video_once(self, record):
         import cv2
 
         video_path = self.resolve_video_path(record)

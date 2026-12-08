@@ -118,6 +118,7 @@ python main.py --config configs/finegym-core-112.yaml --gpus 0
 python main.py --config configs/finegym-t2cr-112.yaml --gpus 0
 
 # GDLT / HGCN / DAE / CoFInAl
+CUDA_DEVICE_ORDER=PCI_BUS_ID CUDA_VISIBLE_DEVICES=2
 python main.py --config configs/finegym-gdlt-112.yaml --gpus 0
 python main.py --config configs/finegym-hgcn-112.yaml --gpus 0
 python main.py --config configs/finegym-dae-112.yaml --gpus 0

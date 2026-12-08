@@ -137,6 +137,14 @@ class Processor(object):
             self.log_dir, f"{self.args.phase}-{self.args.timestamp}.log"
         )
 
+        # Shared report file for samples skipped because their video is missing
+        # or undecodable. Created fresh each run; datasets append to it and the
+        # processor summarizes it once training/testing finishes.
+        self.missing_data_file = os.path.join(self.log_dir, "missing_data.csv")
+        self.args.missing_data_file = self.missing_data_file
+        with open(self.missing_data_file, "w", newline="", encoding="utf-8") as f:
+            csv.writer(f).writerow(["phase", "sample_id", "reason"])
+
         self.logger = Logger(self.log_file, self.exp_name)
         self.args.logger = self.logger
 
@@ -170,7 +178,9 @@ class Processor(object):
         )
         with open(self.config_file, "w") as f:
             serializable_args = {
-                k: v for k, v in vars(self.args).items() if k != "logger"
+                k: v
+                for k, v in vars(self.args).items()
+                if k not in ("logger", "missing_data_file")
             }
             yaml.dump(serializable_args, f, default_flow_style=False)
         self.logger.info(f"- Backup {'config':8} to {self.config_file}")
@@ -575,6 +585,47 @@ class Processor(object):
             )
 
             self.logger.info(f"Results saved to {results_path}", level=1)
+
+    def report_missing_data(self):
+        """Log a consolidated report of samples skipped due to missing data.
+
+        Missing files are filtered out at dataset construction and corrupt
+        files are swapped for a zero clip at load time; both are recorded to
+        ``missing_data.csv``. This method reads that file and prints the
+        summary once all epochs (and the final test) have finished, so a run
+        with incomplete data completes normally instead of aborting.
+        """
+        path = getattr(self, "missing_data_file", None)
+        if not path or not os.path.exists(path):
+            return
+        from collections import Counter
+
+        try:
+            with open(path, "r", encoding="utf-8") as f:
+                rows = list(csv.DictReader(f))
+        except Exception:
+            return
+
+        self.logger.info("Missing data report:", level=1)
+        if not rows:
+            self.logger.info("- No samples were skipped due to missing data.")
+            return
+
+        by_phase = Counter(r.get("phase", "?") for r in rows)
+        by_reason = Counter(r.get("reason", "?") for r in rows)
+        self.logger.info(f"- Total skipped samples: {len(rows)}")
+        for phase, count in sorted(by_phase.items()):
+            self.logger.info(f"  - phase={phase}: {count}")
+        for reason, count in sorted(by_reason.items()):
+            self.logger.info(f"  - reason={reason}: {count}")
+
+        ids = sorted({r.get("sample_id", "?") for r in rows})
+        self.logger.info(f"- Unique missing sample ids ({len(ids)}):")
+        for sample_id in ids[:50]:
+            self.logger.info(f"  - {sample_id}")
+        if len(ids) > 50:
+            self.logger.info(f"  - ... and {len(ids) - 50} more (see {path})")
+        self.logger.info(f"- Full report saved to: {path}")
 
     def process(self):
         """

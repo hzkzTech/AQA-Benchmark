@@ -18,8 +18,8 @@ score_range: 20
 voter_number: 10
 
 # dataloader
-train_batch_size_per_gpu: 1
-test_batch_size_per_gpu: 1
+train_batch_size_per_gpu: 4
+test_batch_size_per_gpu: 4
 num_workers: 4
 
 # model
