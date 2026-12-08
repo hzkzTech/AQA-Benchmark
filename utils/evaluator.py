@@ -59,24 +59,26 @@ class Evaluator(object):
         pred_scores = self.preds
         true_scores = self.labels
 
-        pred_scores = np.array(pred_scores)
-        true_scores = np.array(true_scores)
+        pred_scores = np.asarray(pred_scores, dtype=np.float64)
+        true_scores = np.asarray(true_scores, dtype=np.float64)
         rho, p = stats.spearmanr(pred_scores, true_scores)
 
-        rho = 0 if rho is np.nan else rho
+        rho = 0 if rho is None or np.isnan(rho) else float(rho)
 
         L2 = np.power(pred_scores - true_scores, 2).sum() / true_scores.shape[0]
-        RL2 = (
-            np.power(
-                (pred_scores - true_scores) / (true_scores.max() - true_scores.min()), 2
-            ).sum()
-            / true_scores.shape[0]
-            * 100
-        )
+        score_range = true_scores.max() - true_scores.min()
+        if score_range > 0:
+            RL2 = (
+                np.power((pred_scores - true_scores) / score_range, 2).sum()
+                / true_scores.shape[0]
+                * 100
+            )
+        else:
+            RL2 = 0.0
 
-        self.rl2e = RL2
-        self.srcc = rho
-        self.l2 = L2
+        self.rl2e = float(RL2)
+        self.srcc = float(rho)
+        self.l2 = float(L2)
 
         self.rl2e_list.append(RL2)
         self.srcc_list.append(rho)

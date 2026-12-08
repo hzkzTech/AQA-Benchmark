@@ -17,8 +17,11 @@ class AQA(nn.Module):
         # normalize the score
         self.norm_score = args.norm_score if hasattr(args, "norm_score") else False
         self.score_range = args.score_range if hasattr(args, "score_range") else 1
-        if self.norm_score and hasattr(args.head_args, "score_range"):
-            args.head_args["score_range"] = 1
+        if self.norm_score and args.head_args is not None:
+            if isinstance(args.head_args, dict) and "score_range" in args.head_args:
+                args.head_args["score_range"] = 1
+            elif hasattr(args.head_args, "score_range"):
+                args.head_args["score_range"] = 1
 
         # backbone
         self.backbone = self.build_model(args.backbone, args.backbone_args)

@@ -19,8 +19,12 @@ class T2CR_AQA(AQA):
         # spatiotemporal feature
         total_video = torch.cat((target, exemplar), 0)  # 2N C T H W
 
+        num_frames = total_video.shape[2]
         start_idx = [0, 10, 20, 30, 40, 50, 60, 70, 80, 86]
         start_idx_2 = [0, 12, 24, 36, 48, 60, 72, 84]
+        max_start = max(num_frames - 16, 0)
+        start_idx = [min(i, max_start) for i in start_idx]
+        start_idx_2 = [min(i, max_start) for i in start_idx_2]
         video_pack = torch.cat([total_video[:, :, i : i + 16] for i in start_idx])
         video_pack_2 = torch.cat([total_video[:, :, i : i + 16] for i in start_idx_2])
         video_pack = torch.cat([video_pack, video_pack_2], dim=0)
@@ -98,8 +102,8 @@ class T2CR_AQA(AQA):
 
         else:
             avg_pred_score = 0
+            num_voters = len(video_2)
             for v2, l2 in zip(video_2, label_2):
-                pred_score = 0
                 feat_1, feat_2 = self.get_paired_clip_features(video_1, v2)
 
                 out = self.head(feat_1, feat_2)
@@ -111,7 +115,7 @@ class T2CR_AQA(AQA):
                 if self.usingDD:
                     pred_score = pred_score * batch_data["difficulty"]
 
-                avg_pred_score += pred_score / len(label_2)
+                avg_pred_score = avg_pred_score + pred_score / num_voters
 
             outputs = {
                 "preds": avg_pred_score,

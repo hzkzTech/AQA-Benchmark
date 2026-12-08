@@ -1,0 +1,53 @@
+# FineGym-AQA GDLT; default: women's four events (1-4), total score.
+
+# data
+dataset: finegym
+data_root: /data/hanzhang/dataset/events_scored
+label_path: /data/hanzhang/AQA-Benchmark/Data/FineGym-AQA/women_events.jsonl
+train_split: /data/hanzhang/AQA-Benchmark/Data/FineGym-AQA/women_train.txt
+test_split: /data/hanzhang/AQA-Benchmark/Data/FineGym-AQA/women_test.txt
+event_ids: [1, 2, 3, 4]
+score_type: total
+usingDD: False
+
+frame_length: 96
+resolution: 112
+start_frame_idx: [0, 10, 20, 30, 40, 50, 60, 70, 80]
+
+# dataloader
+train_batch_size_per_gpu: 4
+test_batch_size_per_gpu: 4
+num_workers: 4
+
+# model
+model: gdlt_aqa
+backbone: i3d
+backbone_args:
+  pretrained_path: weights/model_rgb.pth
+neck: null
+neck_args: null
+head: gdlt
+head_args:
+  in_dim: 1024
+  hidden_dim: 256
+  n_head: 1
+  n_encoder: 1
+  n_decoder: 2
+  n_query: 4
+  score_range: 20
+
+# training
+optimizer: adam
+base_lr: 0.0001
+lr_factor: 1.0
+weight_decay: 0.00001
+scheduler: null
+epoch: 100
+gpus: [0]
+fix_bn: False
+
+# loss
+criterion: gdlt_loss
+criterion_args:
+  alpha: 1.0
+  margin: 1.0

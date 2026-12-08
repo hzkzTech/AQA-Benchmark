@@ -1,0 +1,52 @@
+# All 10 FineGym apparatus (women's and men's); generated from finegym-t2cr-112.yaml.
+dataset: finegym_pair
+data_root: /data/hanzhang/dataset/events_scored
+label_path: /data/hanzhang/AQA-Benchmark/Data/FineGym-AQA/all_events.jsonl
+train_split: /data/hanzhang/AQA-Benchmark/Data/FineGym-AQA/all_train.txt
+test_split: /data/hanzhang/AQA-Benchmark/Data/FineGym-AQA/all_test.txt
+event_ids:
+- 1
+- 2
+- 3
+- 4
+- 5
+- 6
+- 7
+- 8
+- 9
+- 10
+score_type: total
+usingDD: false
+event_choosing: true
+difficulty_choosing: false
+frame_length: 103
+resolution: 112
+score_range: 20
+voter_number: 10
+train_batch_size_per_gpu: 1
+test_batch_size_per_gpu: 1
+num_workers: 4
+model: t2cr_aqa
+backbone: i3d
+backbone_args:
+  pretrained_path: weights/model_rgb.pth
+neck: null
+neck_args: null
+head: t2cr
+head_args:
+  in_channels: 1024
+  hidden_dim: 64
+  num_heads: 8
+  num_layers: 3
+  full_dim: 10
+  thin_dim: 8
+optimizer: adam
+base_lr: 0.0001
+lr_factor: 1.0
+weight_decay: 0.0001
+scheduler: null
+epoch: 100
+gpus:
+- 0
+fix_bn: true
+criterion: t2cr_loss

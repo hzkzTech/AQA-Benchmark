@@ -19,3 +19,6 @@ from .fisv_pair import FISV_PAIR as fisv_pair
 
 from .logo import LOGO as logo
 from .logo_pair import LOGO_PAIR as logo_pair
+
+from .finegym import FineGym as finegym
+from .finegym_pair import FineGymPair as finegym_pair

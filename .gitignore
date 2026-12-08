@@ -1,1 +1,24 @@
-**/__pycache__
+**/__pycache__/
+*.py[cod]
+
+# Python environments and caches
+.venv/
+venv/
+.pytest_cache/
+.ipynb_checkpoints/
+
+# Downloaded pretrained weights and checkpoints
+weights/*.pth
+weights/*.pt
+weights/*.ckpt
+outputs/
+Data/**/*.mp4
+Data/**/*.mkv
+Data/**/*.webm
+Data/**/*.avi
+Data/**/*.mov
+
+# Local logs / OS files
+*.log
+.DS_Store
+Thumbs.db

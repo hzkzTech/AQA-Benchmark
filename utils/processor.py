@@ -120,7 +120,11 @@ class Processor(object):
             self.args.gpus = [int(gpu) for sublist in self.args.gpus for gpu in sublist]
         # os.environ["CUDA_VISIBLE_DEVICES"] = ",".join([str(gpu) for gpu in self.args.gpus])
         # self.args.gpus = list(range(len(self.args.gpus)))
-        self.device = torch.device(f"cuda:{self.args.gpus[0]}")
+        if torch.cuda.is_available() and len(self.args.gpus) > 0:
+            self.device = torch.device(f"cuda:{self.args.gpus[0]}")
+        else:
+            self.device = torch.device("cpu")
+            self.args.gpus = []
 
     def init_logger(self):
         """
@@ -165,7 +169,10 @@ class Processor(object):
             self.config_dir, f"{self.args.phase}-{self.args.timestamp}.yaml"
         )
         with open(self.config_file, "w") as f:
-            yaml.dump(vars(self.args), f, default_flow_style=False)
+            serializable_args = {
+                k: v for k, v in vars(self.args).items() if k != "logger"
+            }
+            yaml.dump(serializable_args, f, default_flow_style=False)
         self.logger.info(f"- Backup {'config':8} to {self.config_file}")
 
     def init_seed(self):
@@ -223,13 +230,13 @@ class Processor(object):
         self.logger.info("Model to GPU:", level=1)
         self.logger.info(f"- GPUs: {self.args.gpus}")
 
-        if len(self.args.gpus) > 1:
+        if len(self.args.gpus) > 1 and self.device.type == "cuda":
             self.model = torch.nn.DataParallel(self.model, device_ids=self.args.gpus)
             self.model = self.model.cuda(self.args.gpus[0])
             self.logger.info(f"- DataParallel with GPUs: {self.args.gpus}")
         else:
             self.model = self.model.to(self.device)
-            self.logger.info(f"- Model to GPU: {self.device}")
+            self.logger.info(f"- Model to device: {self.device}")
 
     def build_dataloader(self):
         """
@@ -246,8 +253,8 @@ class Processor(object):
 
         # write a train data loader for the dataset
         if not hasattr(self.args, "train_batch_size"):
-            self.args.train_batch_size = self.args.train_batch_size_per_gpu * len(
-                self.args.gpus
+            self.args.train_batch_size = self.args.train_batch_size_per_gpu * max(
+                len(self.args.gpus), 1
             )
         self.train_loader = torch.utils.data.DataLoader(
             self.dataset,
@@ -259,8 +266,8 @@ class Processor(object):
         )
         # write a test data loader for the dataset
         if not hasattr(self.args, "test_batch_size"):
-            self.args.test_batch_size = self.args.test_batch_size_per_gpu * len(
-                self.args.gpus
+            self.args.test_batch_size = self.args.test_batch_size_per_gpu * max(
+                len(self.args.gpus), 1
             )
         self.dataset = dataset(self.args, subset="test")
         self.test_loader = torch.utils.data.DataLoader(
@@ -367,7 +374,14 @@ class Processor(object):
             self.logger.info(f"- No model weight file {model_file}")
             return
 
-        save_dict = torch.load(model_file, map_location=self.device)
+        # Checkpoints are produced by this repository and also contain
+        # optimizer state and Python/numpy metric scalars.
+        try:
+            save_dict = torch.load(
+                model_file, map_location=self.device, weights_only=False
+            )
+        except TypeError:  # PyTorch < 2.6
+            save_dict = torch.load(model_file, map_location=self.device)
         # if model dict is on multiple gpus, and current model is on single gpu
         if "module" in list(save_dict["model"].keys())[0] and not hasattr(
             self.model, "module"
@@ -523,6 +537,11 @@ class Processor(object):
         srcc, l2, rl2e maintain 4 decimal places.
         """
         results_path = os.path.join(self.results_save_dir, "stat_best_res.csv")
+        best_epoch = (
+            evaluator.best_srcc_epoch + 1
+            if evaluator.best_srcc_epoch >= 0
+            else -1
+        )
 
         if not os.path.exists(results_path):
             with open(results_path, mode="w", newline="") as file:
@@ -546,10 +565,10 @@ class Processor(object):
             writer.writerow(
                 [
                     self.args.timestamp,
+                    best_epoch,
                     f"{evaluator.best_srcc:.4f}",
                     f"{evaluator.l2:.4f}",
                     f"{evaluator.rl2e:.4f}",
-                    -1 if hasattr(self, "best_srcc_epoch") else self.best_srcc_epoch,
                     self.config_name,
                     self.exp_name,
                 ]

@@ -1,0 +1,81 @@
+{
+  "score": "score.total",
+  "difficulty": "score.diff (may be missing; default configs set usingDD=False)",
+  "video_layout": "data_root/<video_id>_<event_id>.mp4 (event_TEST layout)",
+  "split_method": "grouped by source video, stratified approximately by apparatus",
+  "official_element_split_note": "FineGym gym99/gym288 lists are element-level and an event can occur in both train and validation; they are intentionally not used as event splits.",
+  "versions": {
+    "women": {
+      "events": [
+        1,
+        2,
+        3,
+        4
+      ],
+      "num_samples": 4043,
+      "num_train": 3224,
+      "num_test": 819,
+      "seed": 494,
+      "source_videos": 149,
+      "test_source_videos": 30,
+      "max_event_ratio_deviation": 0.0037037037037036813,
+      "test_by_event": {
+        "1": 270,
+        "2": 157,
+        "3": 187,
+        "4": 205
+      },
+      "total_by_event": {
+        "1": 1344,
+        "2": 772,
+        "3": 918,
+        "4": 1009
+      }
+    },
+    "all": {
+      "events": [
+        1,
+        2,
+        3,
+        4,
+        5,
+        6,
+        7,
+        8,
+        9,
+        10
+      ],
+      "num_samples": 5083,
+      "num_train": 4015,
+      "num_test": 1068,
+      "seed": 236,
+      "source_videos": 173,
+      "test_source_videos": 35,
+      "max_event_ratio_deviation": 0.026277372262773713,
+      "test_by_event": {
+        "1": 265,
+        "2": 171,
+        "3": 188,
+        "4": 228,
+        "5": 42,
+        "6": 33,
+        "7": 29,
+        "8": 31,
+        "9": 45,
+        "10": 36
+      },
+      "total_by_event": {
+        "1": 1344,
+        "2": 772,
+        "3": 918,
+        "4": 1009,
+        "5": 206,
+        "6": 151,
+        "7": 140,
+        "8": 137,
+        "9": 213,
+        "10": 193
+      }
+    }
+  }
+}

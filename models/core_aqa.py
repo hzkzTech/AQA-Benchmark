@@ -221,8 +221,8 @@ class CORE_AQA(AQA):
 
         else:
             avg_pred_score = 0
+            num_voters = len(video_2)
             for v2, l2 in zip(video_2, label_2):
-                pred_score = 0
                 _, com_feat = self.get_paired_clip_features(video_1, v2, label_1, l2)
 
                 out_prob, delta = self.head(com_feat)
@@ -235,7 +235,7 @@ class CORE_AQA(AQA):
                 if self.usingDD:
                     pred_score = pred_score * batch_data["difficulty"]
 
-                avg_pred_score += pred_score / len(label_2)
+                avg_pred_score = avg_pred_score + pred_score / num_voters
 
             outputs = {
                 "preds": avg_pred_score,

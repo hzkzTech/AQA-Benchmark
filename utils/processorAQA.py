@@ -135,8 +135,12 @@ class ProcessorAQA(Processor):
             level=1,
         )
         self.save_best_result(evaluator)
-        # measure the performance and save the result
-        self.measure_model(batch_data)
+        # Profiling is auxiliary; unsupported custom ops must not invalidate
+        # an otherwise successful validation/test run.
+        try:
+            self.measure_model(batch_data)
+        except Exception as error:
+            self.logger.info(f"- Performance profiling skipped: {type(error).__name__}: {error}")
 
         self.logger.info("Finish testing.", level=1)
         self.model.train(status)

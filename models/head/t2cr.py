@@ -57,7 +57,7 @@ class T2CR(nn.Module):
     ):
         super(T2CR, self).__init__()
 
-        self.taa = TAA(conv_input=in_channels, thin_dim=thin_dim, full_dim=full_dim)
+        self.taa = TAA(conv_input=in_channels)
 
         self.decoder = decoder_fuser(
             dim=hidden_dim,

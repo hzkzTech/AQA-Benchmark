@@ -1,0 +1,55 @@
+# All 10 FineGym apparatus (women's and men's); generated from finegym-hgcn-112.yaml.
+dataset: finegym
+data_root: /data/hanzhang/dataset/events_scored
+label_path: /data/hanzhang/AQA-Benchmark/Data/FineGym-AQA/all_events.jsonl
+train_split: /data/hanzhang/AQA-Benchmark/Data/FineGym-AQA/all_train.txt
+test_split: /data/hanzhang/AQA-Benchmark/Data/FineGym-AQA/all_test.txt
+event_ids:
+- 1
+- 2
+- 3
+- 4
+- 5
+- 6
+- 7
+- 8
+- 9
+- 10
+score_type: total
+usingDD: false
+frame_length: 96
+resolution: 112
+start_frame_idx:
+- 0
+- 10
+- 20
+- 30
+- 40
+- 50
+- 60
+- 70
+- 80
+train_batch_size_per_gpu: 4
+test_batch_size_per_gpu: 4
+num_workers: 4
+model: aqa
+backbone: i3d
+backbone_args:
+  pretrained_path: weights/model_rgb.pth
+neck: null
+neck_args: null
+head: hgcn
+head_args:
+  num_groups: 8
+  num_clips: 9
+  num_scenes: 7
+optimizer: adam
+base_lr: 0.0001
+lr_factor: 1.0
+weight_decay: 1.0e-05
+scheduler: null
+epoch: 100
+gpus:
+- 0
+fix_bn: false
+criterion: mse

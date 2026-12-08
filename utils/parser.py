@@ -4,6 +4,7 @@
 
 import argparse
 from datetime import datetime
+import os
 import yaml
 
 
@@ -133,6 +134,13 @@ class ParseArgs(object):
             choices=[1, 2, 3, 4, 5, 6],
             action=cmdAction,
         )
+        # Frequently overridden paths. Without cmdAction the YAML would
+        # silently win over an explicit command-line value.
+        for name in ("data_root", "label_path", "train_split", "test_split"):
+            parser.add_argument(f"--{name}", type=str, default=None, action=cmdAction)
+        parser.add_argument("--voter_number", type=int, default=None, action=cmdAction)
+        parser.add_argument("--num_workers", type=int, default=None, action=cmdAction)
+        parser.add_argument("--epoch", type=int, default=None, action=cmdAction)
 
         self.args = parser.parse_args()
 
@@ -140,6 +148,13 @@ class ParseArgs(object):
         """
         Get arguments from config file.
         """
+        repo_root = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+        if not os.path.isabs(self.args.config):
+            config_candidate = os.path.abspath(self.args.config)
+            if not os.path.exists(config_candidate):
+                config_candidate = os.path.join(repo_root, self.args.config)
+            self.args.config = config_candidate
+
         with open(self.args.config, "r") as f:
             config_args = yaml.load(f, Loader=yaml.FullLoader)
 
@@ -149,6 +164,19 @@ class ParseArgs(object):
                     setattr(self.args, k, v)
                 elif not hasattr(self.args, f"{k}_non_default"):
                     setattr(self.args, k, v)
+
+        # Resolve repository-relative data paths independently of the caller's cwd.
+        for key in ("data_root", "label_path", "train_split", "test_split"):
+            value = getattr(self.args, key, None)
+            if isinstance(value, str) and value and not os.path.isabs(value):
+                setattr(self.args, key, os.path.join(repo_root, value))
+        backbone_args = getattr(self.args, "backbone_args", None)
+        if isinstance(backbone_args, dict):
+            weight = backbone_args.get("pretrained_path")
+            if isinstance(weight, str) and weight and not os.path.isabs(weight):
+                backbone_args["pretrained_path"] = os.path.join(repo_root, weight)
+        if self.args.output_dir and not os.path.isabs(self.args.output_dir):
+            self.args.output_dir = os.path.join(repo_root, self.args.output_dir)
 
     def parse(self):
         """

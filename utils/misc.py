@@ -7,7 +7,12 @@ import random
 import shutil
 import numpy as np
 import torch
-from torchvideotransforms import video_transforms, volume_transforms
+
+try:  # Original benchmark dependency (git+https://github.com/hassony2/torch_videovision)
+    from torchvideotransforms import video_transforms, volume_transforms
+except ImportError:  # pragma: no cover - used when the package is unavailable
+    from utils import video_transforms
+    from utils import video_transforms as volume_transforms
 
 
 def fix_bn(m):

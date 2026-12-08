@@ -5,3 +5,4 @@
 from .losses import kld, nll_mse, mse
 from .gdlt_loss import gdlt_loss
 from .cofinal_loss import cofinal_loss
+from .t2cr_loss import t2cr_loss

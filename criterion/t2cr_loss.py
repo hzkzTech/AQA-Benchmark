@@ -5,9 +5,6 @@
 import torch
 import torch.nn as nn
 
-from .dtw_loss import SoftDTW
-
-
 def simclr_loss(output_fast, output_slow, Temperature=0.1, normalize=True):
     out = torch.cat((output_fast, output_slow), dim=0)
     sim_mat = torch.mm(out, torch.transpose(out, 0, 1))
@@ -38,7 +35,8 @@ class t2cr_loss(nn.Module):
         super(t2cr_loss, self).__init__()
         self.args = args
 
-        self.sdtw = SoftDTW(use_cuda=True, gamma=0.1)
+        # The DTW term is disabled in the released benchmark configuration.
+        # Do not import the optional CUDA/numba implementation at startup.
         self.mse = nn.MSELoss()
 
     def forward(self, outs):
