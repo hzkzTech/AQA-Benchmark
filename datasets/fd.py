@@ -11,7 +11,8 @@ import random
 import glob
 
 from PIL import Image
-from utils.misc import get_video_trans
+from utils.cache import transform_cached
+from utils.misc import get_video_trans, get_pre_post_trans
 
 
 class FD(torch.utils.data.Dataset):
@@ -23,10 +24,11 @@ class FD(torch.utils.data.Dataset):
         self.phase = args.phase if subset is None else subset
         args.logger.info(f"- {self.phase} dataset loading")
 
-        if hasattr(args, "resolution"):
-            self.transforms = get_video_trans(self.phase, resolution=args.resolution)
-        else:
-            self.transforms = get_video_trans(self.phase)
+        self.resolution = args.resolution if hasattr(args, "resolution") else 224
+        self.transforms = get_video_trans(self.phase, resolution=self.resolution)
+        self.pre_trans, self.post_trans = get_pre_post_trans(
+            self.phase, resolution=self.resolution
+        )
         # using Difficult Degree
         self.usingDD = args.usingDD
         self.length = args.frame_length
@@ -57,16 +59,29 @@ class FD(torch.utils.data.Dataset):
         frame_list = np.linspace(start_frame, end_frame, self.length).astype(np.int32)
         image_frame_idx = [frame_list[i] - start_frame for i in range(self.length)]
 
-        video = [Image.open(image_list[image_frame_idx[i]]) for i in range(self.length)]
+        video = transform_cached(
+            self.args,
+            "fd",
+            f"{video_file_name[0]}/{video_file_name[1]}",
+            lambda: [
+                Image.open(image_list[image_frame_idx[i]])
+                for i in range(self.length)
+            ],
+            self.pre_trans,
+            self.post_trans,
+            self.transforms,
+            self.length,
+            self.resolution,
+        )
         frames_labels = [
             self.label_dict.get(video_file_name)[4][i] for i in image_frame_idx
         ]
         frames_catogeries = list(set(frames_labels))
         frames_catogeries.sort(key=frames_labels.index)
         transitions = [frames_labels.index(c) for c in frames_catogeries]
-        
+
         return (
-            self.transforms(video),
+            video,
             np.array([transitions[1] - 1, transitions[-1] - 1]),
             np.array(frames_labels),
         )

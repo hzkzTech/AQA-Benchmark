@@ -22,3 +22,9 @@ Data/**/*.mov
 *.log
 .DS_Store
 Thumbs.db
+
+# Pre-decoded video frame cache (see tools/build_cache.py and --cache_dir).
+# These are large uint8 .npy blobs that are cheap to rebuild; never commit them.
+# If you point cache_dir inside the repo, put it under a folder named cache/.
+cache/
+*.npy.tmp.*

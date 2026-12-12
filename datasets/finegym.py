@@ -19,7 +19,8 @@ import numpy as np
 import torch
 from PIL import Image
 
-from utils.misc import get_video_trans
+from utils.cache import transform_cached
+from utils.misc import get_video_trans, get_pre_post_trans
 
 
 class FineGym(torch.utils.data.Dataset):
@@ -34,6 +35,9 @@ class FineGym(torch.utils.data.Dataset):
         resolution = getattr(args, "resolution", 224)
         self.resolution = resolution
         self.transforms = get_video_trans(self.phase, resolution=resolution)
+        self.pre_trans, self.post_trans = get_pre_post_trans(
+            self.phase, resolution=resolution
+        )
         self.length = args.frame_length
         self.data_root = str(args.data_root)
         self.score_type = getattr(args, "score_type", "total")
@@ -291,7 +295,17 @@ class FineGym(torch.utils.data.Dataset):
 
     def load_video(self, record):
         try:
-            return self._load_video_once(record)
+            return transform_cached(
+                self.args,
+                "finegym",
+                record["sample_id"],
+                lambda: self._decode_raw(record),
+                self.pre_trans,
+                self.post_trans,
+                self.transforms,
+                self.length,
+                self.resolution,
+            )
         except Exception as error:
             # The existence filter already passed, so this is a corrupt /
             # truncated container. Record it and return a neutral clip instead
@@ -303,7 +317,12 @@ class FineGym(torch.utils.data.Dataset):
             )
             return self._zero_video()
 
-    def _load_video_once(self, record):
+    def _decode_raw(self, record):
+        """Decode the MP4 into ``self.length`` PIL frames (no transform).
+
+        Only called on a cache miss, so the expensive MP4 seek/decode runs
+        once per clip instead of once per epoch.
+        """
         import cv2
 
         video_path = self.resolve_video_path(record)
@@ -328,8 +347,7 @@ class FineGym(torch.utils.data.Dataset):
             raise RuntimeError(f"No decodable frames in FineGym video: {video_path}")
         last_frame = valid[-1]
         frames = [frame if frame is not None else last_frame for frame in frames]
-        images = [self._frame_to_pil(frame) for frame in frames]
-        return self.transforms(images)
+        return [self._frame_to_pil(frame) for frame in frames]
 
     def __getitem__(self, index):
         record = self.samples[index]

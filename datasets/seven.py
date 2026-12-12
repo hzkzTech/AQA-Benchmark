@@ -8,7 +8,8 @@ import os
 import random
 from PIL import Image
 
-from utils.misc import get_video_trans, normalize
+from utils.cache import transform_cached
+from utils.misc import get_video_trans, get_pre_post_trans, normalize
 
 
 class SEVEN(torch.utils.data.Dataset):
@@ -20,7 +21,11 @@ class SEVEN(torch.utils.data.Dataset):
         self.phase = args.phase if subset is None else subset
         args.logger.info(f"- {self.phase} dataset loading")
 
+        self.resolution = 224
         self.transforms = get_video_trans(self.phase)
+        self.pre_trans, self.post_trans = get_pre_post_trans(
+            self.phase, resolution=self.resolution
+        )
         self.temporal_shift = args.temporal_shift
         # file path
         self.data_root = args.data_root
@@ -57,33 +62,23 @@ class SEVEN(torch.utils.data.Dataset):
 
     def load_video(self, idx):
         video_path = os.path.join(self.data_path, "%03d" % idx)
-        img_list = [
-            os.path.join(video_path, "img_%05d.jpg" % (i + 1))
-            for i in range(self.length)
-        ]
-
-        if self.phase == "train":
-            temporal_aug_shift = random.randint(
-                self.temporal_shift[0], self.temporal_shift[1]
-            )
-
-            if temporal_aug_shift > 0:
-                # shift right, the start frame is repeated
-                img_list = [img_list[0] for i in range(temporal_aug_shift)] + img_list[
-                    :-temporal_aug_shift
-                ]
-
-            elif temporal_aug_shift < 0:
-                # shift left, the end frame is repeated
-                img_list = img_list[temporal_aug_shift:] + [
-                    img_list[-1] for i in range(temporal_aug_shift)
-                ]
-
-        video = [
-            Image.open(os.path.join(video_path, "img_%05d.jpg" % (i + 1)))
-            for i in range(self.length)
-        ]
-        return self.transforms(video)
+        # NOTE: the original code computed a shifted `img_list` but then opened
+        # ``img_00001.jpg ... img_000{length}.jpg`` unconditionally, so the
+        # temporal shift was a no-op. Frames 1..length are cached verbatim.
+        return transform_cached(
+            self.args,
+            "seven",
+            f"{self.sport_class}/{idx}",
+            lambda: [
+                Image.open(os.path.join(video_path, "img_%05d.jpg" % (i + 1)))
+                for i in range(self.length)
+            ],
+            self.pre_trans,
+            self.post_trans,
+            self.transforms,
+            self.length,
+            self.resolution,
+        )
 
     def __getitem__(self, index):
         sample_1 = self.dataset[index]

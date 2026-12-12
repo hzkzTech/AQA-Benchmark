@@ -4,6 +4,7 @@ data_root: /data/hanzhang/dataset/events_scored
 label_path: /data/hanzhang/AQA-Benchmark/Data/FineGym-AQA/all_events.jsonl
 train_split: /data/hanzhang/AQA-Benchmark/Data/FineGym-AQA/all_train.txt
 test_split: /data/hanzhang/AQA-Benchmark/Data/FineGym-AQA/all_test.txt
+# cache_dir: /data/hanzhang/AQA-Benchmark/cache  # pre-decoded frame cache (also settable via --cache_dir)
 event_ids:
 - 1
 - 2

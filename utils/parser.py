@@ -136,7 +136,7 @@ class ParseArgs(object):
         )
         # Frequently overridden paths. Without cmdAction the YAML would
         # silently win over an explicit command-line value.
-        for name in ("data_root", "label_path", "train_split", "test_split"):
+        for name in ("data_root", "label_path", "train_split", "test_split", "cache_dir"):
             parser.add_argument(f"--{name}", type=str, default=None, action=cmdAction)
         parser.add_argument("--voter_number", type=int, default=None, action=cmdAction)
         parser.add_argument("--num_workers", type=int, default=None, action=cmdAction)
@@ -166,7 +166,7 @@ class ParseArgs(object):
                     setattr(self.args, k, v)
 
         # Resolve repository-relative data paths independently of the caller's cwd.
-        for key in ("data_root", "label_path", "train_split", "test_split"):
+        for key in ("data_root", "label_path", "train_split", "test_split", "cache_dir"):
             value = getattr(self.args, key, None)
             if isinstance(value, str) and value and not os.path.isabs(value):
                 setattr(self.args, key, os.path.join(repo_root, value))

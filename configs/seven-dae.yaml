@@ -4,6 +4,7 @@ dataset: seven
 data_root: /home/contlrn/zkl/Data/AQA/AQA-7
 train_split: /home/contlrn/zkl/Data/AQA/AQA-7/Split_4/split_4_train_list.mat
 test_split: /home/contlrn/zkl/Data/AQA/AQA-7/Split_4/split_4_test_list.mat
+# cache_dir: /data/hanzhang/AQA-Benchmark/cache  # pre-decoded frame cache (also settable via --cache_dir)
 
 frame_length: 103
 temporal_shift: [-3, 3]

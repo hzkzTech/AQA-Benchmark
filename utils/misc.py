@@ -107,6 +107,55 @@ def get_video_trans(phase="train", resolution=224):
         return test_trans
 
 
+def get_pre_post_trans(phase="train", resolution=224):
+    """Split the video pipeline into a cacheable prefix and a load-time suffix.
+
+    ``pre_trans``  = Resize (deterministic) -> computed once, stored on disk.
+    ``post_trans`` = random augmentation + tensor + normalize -> re-applied
+    every fetch so augmentation diversity is preserved across epochs.
+
+    Composing ``post_trans(pre_trans(x))`` matches the full pipeline from
+    :func:`get_video_trans`. The only reorder is that ``RandomHorizontalFlip``
+    moves after ``Resize`` (it commutes with spatial scaling), so results are
+    equivalent.
+    """
+    if resolution == 224:
+        size = (455, 256)
+    elif resolution == 112:
+        size = (227, 128)
+    else:
+        raise ValueError(f"Resolution {resolution} not supported")
+
+    pre_trans = video_transforms.Compose([video_transforms.Resize(size)])
+
+    if phase == "train":
+        post_trans = video_transforms.Compose(
+            [
+                video_transforms.RandomHorizontalFlip(),
+                video_transforms.RandomRotation(10),
+                video_transforms.ColorJitter(
+                    brightness=0.4, contrast=0.4, saturation=0.4, hue=0.1
+                ),
+                video_transforms.RandomCrop(resolution),
+                volume_transforms.ClipToTensor(),
+                video_transforms.Normalize(
+                    mean=[0.485, 0.456, 0.406], std=[0.229, 0.224, 0.225]
+                ),
+            ]
+        )
+    else:
+        post_trans = video_transforms.Compose(
+            [
+                video_transforms.CenterCrop(resolution),
+                volume_transforms.ClipToTensor(),
+                video_transforms.Normalize(
+                    mean=[0.485, 0.456, 0.406], std=[0.229, 0.224, 0.225]
+                ),
+            ]
+        )
+    return pre_trans, post_trans
+
+
 # Compute the PDF using PyTorch
 def normal_pdf(x, mean, std):
     var = std**2

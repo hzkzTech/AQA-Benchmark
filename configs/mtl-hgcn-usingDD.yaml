@@ -5,6 +5,7 @@ data_root: /home/contlrn/zkl/Data/AQA/MTL-AQA/new
 label_path: /home/contlrn/zkl/Data/AQA/MTL-AQA/info/augmented_final_annotations_dict.pkl
 train_split: /home/contlrn/zkl/Data/AQA/MTL-AQA/info/train_split_0.pkl
 test_split: /home/contlrn/zkl/Data/AQA/MTL-AQA/info/test_split_0.pkl
+# cache_dir: /data/hanzhang/AQA-Benchmark/cache  # pre-decoded frame cache (also settable via --cache_dir)
 
 frame_length: 103
 temporal_shift: [-3, 3]

@@ -5,6 +5,7 @@ data_root: /home/contlrn/zkl/Data/AQA/FineDiving/FINADiving_MTL_256s
 label_path: /home/contlrn/zkl/Data/AQA/FineDiving/Annotations/fine-grained_annotation_aqa.pkl
 train_split: /home/contlrn/zkl/Data/AQA/FineDiving/Annotations/train_split.pkl
 test_split: /home/contlrn/zkl/Data/AQA/FineDiving/Annotations/test_split.pkl
+# cache_dir: /data/hanzhang/AQA-Benchmark/cache  # pre-decoded frame cache (also settable via --cache_dir)
 
 frame_length: 96
 resolution: 112

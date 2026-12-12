@@ -71,6 +71,11 @@ AQA-benchmark/
         --phase {train/test, default is train} \
         --class_idx {optional, for rg, fis-v, seven}
     ```
+    Video decoding (MP4 seek/decode or per-frame JPEG decode) is usually the
+    training bottleneck on a fast GPU. Pass `--cache_dir /path/to/cache` (or set
+    `cache_dir` in the config) to enable an on-disk frame cache; see
+    [**Speed up training with a frame cache**](#-speed-up-training-with-a-frame-cache)
+    below.
 
 6. **Evaluate Models**:
     After training, evaluate your models using the evaluation scripts:
@@ -140,6 +145,102 @@ python Data/FineGym-AQA/prepare_finegym.py \
 I3D weights are expected at `weights/model_rgb.pth` and are intentionally ignored by git. If `torchvideotransforms` is unavailable, the repository uses its built-in equivalent clip transforms. OpenCV (`opencv-python` or `opencv-python-headless`) is required for MP4 decoding.
 
 On the training server, prefer reusing the existing PyTorch/torchvision environment and install only missing Python packages (`opencv-python-headless`, `pyyaml`, `scipy`, `thop`, and related small utilities). The pinned `requirements.txt` includes Linux/CUDA 12.1 wheels; do not force-install it over a working CUDA-matched PyTorch setup.
+
+## ⚡ Speed up training with a frame cache
+
+On a fast GPU (e.g. 4090) the forward/backward pass is quick and **video
+decoding becomes the bottleneck**: every sample re-seeks and re-decodes an MP4
+(or re-decodes a folder of JPEGs) on every epoch, starving the GPU. The
+on-disk frame cache decodes each clip once and stores the result, so every
+epoch afterwards only loads a small `.npy` and applies the cheap random
+augmentation.
+
+### Which datasets are covered
+
+| Datasets | Source | Cache |
+|----------|--------|-------|
+| `finegym`, `finegym_pair` | MP4 files | ✅ |
+| `fd`, `fd_pair` | JPEG folders | ✅ |
+| `mtl`, `mtl_pair` | JPEG folders | ✅ |
+| `seven`, `seven_pair` | JPEG folders | ✅ |
+| `fisv*`, `logo*`, `rg*` | pre-extracted `.npy` features | n/a (already directly readable) |
+
+The base dataset and its `_pair` variant share one cache (paired exemplars reuse
+the base entries).
+
+### How it works
+
+For each clip the pipeline is split in two:
+
+- **`pre_trans`** (deterministic): `Resize` → computed once, stored on disk.
+- **`post_trans`** (random): flip / rotation / color-jitter / crop / tensor /
+  normalize → re-applied on every fetch, so augmentation diversity is preserved.
+
+(`RandomHorizontalFlip` is moved after `Resize`; it commutes with spatial
+scaling, so results are equivalent to the original pipeline.)
+
+At load time each clip is looked up in the cache first; on a miss it decodes
+the original video, applies `pre_trans`, writes the cache entry, and then runs
+`post_trans`. **If `cache_dir` is unset, the original full pipeline is used
+unchanged** — enabling the cache is purely opt-in.
+
+For `mtl`/`mtl_pair`, the random temporal shift (`temporal_shift`, e.g.
+`[-3, 3]`) is preserved by caching a slightly wider window
+(`frame_length + 2*max_shift` frames) and selecting `frame_length` frames at
+load time; the selection still happens every fetch, so the augmentation is
+unchanged.
+
+### 1. Build the cache (run once)
+
+```bash
+python tools/build_cache.py \
+    --config configs/finegym-usdl-112.yaml \
+    --cache_dir /data/hanzhang/AQA-Benchmark/cache \
+    --num_workers 8
+```
+
+This instantiates the train and test splits exactly as training does and
+iterates every sample with a multiprocessing `DataLoader`. Each miss decodes
+once and writes a uint8 `.npy`; hits are skipped, so the script is
+**idempotent and resumable** — kill and re-run, only missing clips are built.
+A `tqdm` progress bar is shown if `tqdm` is installed.
+
+### 2. Train with the cache
+
+Either set it in the config yaml:
+
+```yaml
+cache_dir: /data/hanzhang/AQA-Benchmark/cache
+```
+
+or pass it on the command line (CLI wins over the yaml):
+
+```bash
+python main.py --config configs/finegym-usdl-112.yaml \
+    --cache_dir /data/hanzhang/AQA-Benchmark/cache --gpus 0
+```
+
+Epoch 1 is then already fast (no decode), and every subsequent epoch is a pure
+cache read + augmentation. If you change `frame_length` or `resolution`, the
+cache is keyed by those values, so a new subfolder is used automatically — just
+rebuild.
+
+### Cache layout and size
+
+```text
+<cache_dir>/
+├── finegym/
+│   └── L96_R112/          # L<frame_length>_R<resolution>
+│       └── <md5>.npy      # uint8 array, shape (T, H, W, 3)
+├── fd/L100_R112/...
+├── mtl/L106_R224/...      # mtl caches a wider window (see above)
+└── seven/...
+```
+
+Rough per-clip size: `T * H * W * 3` bytes (uncompressed uint8). For FineGym
+R112 that is `96 * 227 * 128 * 3 ≈ 8.4 MB/clip`; for R224 datasets
+(`T * 256 * 455 * 3`) it is ~3–4× larger. The cache folder is git-ignored
+(`cache/` in `.gitignore`); do not commit the blobs.
 
 ## 🤝 Contributing
 
