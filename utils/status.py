@@ -15,13 +15,25 @@ class ProgressBar:
         self.running_sum = 0
         self.verbose = verbose
 
-    def prog(self, i: int, max_iter: int, epoch: Union[int, str], loss: float) -> None:
+    def prog(
+        self,
+        i: int,
+        max_iter: int,
+        epoch: Union[int, str],
+        loss: float,
+        batch_time: float = None,
+        data_time: float = None,
+        comp_time: float = None,
+    ) -> None:
         """
         Prints out the progress bar on the stderr file.
         :param i: the current iteration
         :param max_iter: the maximum number of iteration
         :param epoch: the epoch
         :param loss: the current value of the loss function
+        :param batch_time: (optional) current batch total wall time (s)
+        :param data_time: (optional) current batch data load + transfer time (s)
+        :param comp_time: (optional) current batch model compute time (s)
         """
         if not self.verbose:
             if i == 0:
@@ -47,13 +59,26 @@ class ProgressBar:
             progress_bar = ("█" * int(36 * progress)) + (
                 "┈" * (36 - int(36 * progress))
             )
+            if (
+                batch_time is not None
+                and data_time is not None
+                and comp_time is not None
+            ):
+                timing = (
+                    f" batch: total {batch_time:.3f}s"
+                    f"  data {data_time:.3f}s"
+                    f"  comp {comp_time:.3f}s"
+                )
+            else:
+                timing = ""
             print(
-                "\r{} + Epoch {:03d}: |{}| {} ep/h | loss: {:.2f} |".format(
+                "\r{} + Epoch {:03d}: |{}| {} ep/h | loss: {:.2f} |{}".format(
                     datetime.now().strftime("%y-%m-%d %H:%M:%S"),
                     epoch + 1,
                     progress_bar,
                     round(3600 / (self.running_sum / i * max_iter), 2),
                     round(loss, 8),
+                    timing,
                 ),
                 file=sys.stderr,
                 end="" if i + 1 < max_iter else "\n",

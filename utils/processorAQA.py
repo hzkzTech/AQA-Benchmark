@@ -3,9 +3,22 @@
 # @Time: 2024/11/09 16:53:32
 
 
+import time
+
 from utils.processor import Processor, torch
 from utils.status import ProgressBar
 from utils.evaluator import Evaluator
+
+
+def _cuda_sync():
+    """Block until all CUDA work on the current device finishes.
+
+    Used to get honest per-batch timings that split data loading from model
+    compute. No-op when CUDA is unavailable (e.g. CPU runs) so the timing
+    instrumentation never breaks training.
+    """
+    if torch.cuda.is_available():
+        torch.cuda.synchronize()
 
 
 class ProcessorAQA(Processor):
@@ -33,18 +46,40 @@ class ProcessorAQA(Processor):
         val_evaluator = Evaluator(self.log_dir, "val")
 
         for epoch in range(start_epoch, self.args.epoch):
+            _cuda_sync()
+            prev_batch_end = time.time()
             for i, batch_data in enumerate(self.train_loader):
-
+                # --- data: loader fetch wait + host->device transfer ---
+                # prev_batch_end is right after the previous GPU sync, so this
+                # gap is the real data stall (~0 if the loader prefetched).
+                data_time = time.time() - prev_batch_end
+                t0 = time.time()
                 batch_data = self.data2device(batch_data)
-                # training loop
+                _cuda_sync()
+                data_time += time.time() - t0
+
+                # --- model compute: forward + loss + backward + optimizer step ---
+                t0 = time.time()
                 self.optimizer.zero_grad()
                 outputs = self.model(batch_data)
                 loss = self.criterion(outputs)
                 loss.backward()
                 self.optimizer.step()
+                _cuda_sync()
+                comp_time = time.time() - t0
+                batch_time = data_time + comp_time
+                prev_batch_end = time.time()
 
                 evaluator.add_data(outputs)
-                progress_bar.prog(i, len(self.train_loader), epoch, loss.item())
+                progress_bar.prog(
+                    i,
+                    len(self.train_loader),
+                    epoch,
+                    loss.item(),
+                    batch_time=batch_time,
+                    data_time=data_time,
+                    comp_time=comp_time,
+                )
 
             if self.scheduler is not None:
                 self.scheduler.step()
