@@ -42,8 +42,8 @@ class ProcessorAQA(Processor):
         self.model.train()
 
         progress_bar = ProgressBar()
-        evaluator = Evaluator(self.log_dir, "train")
-        val_evaluator = Evaluator(self.log_dir, "val")
+        evaluator = Evaluator(self.log_dir, "train", self.logger)
+        val_evaluator = Evaluator(self.log_dir, "val", self.logger)
 
         for epoch in range(start_epoch, self.args.epoch):
             _cuda_sync()
@@ -62,6 +62,8 @@ class ProcessorAQA(Processor):
                 t0 = time.time()
                 self.optimizer.zero_grad()
                 outputs = self.model(batch_data)
+                if "event" in batch_data and batch_data["event"] is not None:
+                    outputs["events"] = batch_data["event"]
                 loss = self.criterion(outputs)
                 loss.backward()
                 self.optimizer.step()
@@ -127,6 +129,8 @@ class ProcessorAQA(Processor):
 
             with torch.no_grad():
                 outputs = self.model(batch_data)
+                if "event" in batch_data and batch_data["event"] is not None:
+                    outputs["events"] = batch_data["event"]
 
             evaluator.add_data(outputs)
 
@@ -151,13 +155,15 @@ class ProcessorAQA(Processor):
         self.model.eval()
 
         progress_bar = ProgressBar()
-        evaluator = Evaluator(self.log_dir, "test")
+        evaluator = Evaluator(self.log_dir, "test", self.logger)
 
         for i, batch_data in enumerate(self.test_loader):
             batch_data = self.data2device(batch_data)
 
             with torch.no_grad():
                 outputs = self.model(batch_data)
+                if "event" in batch_data and batch_data["event"] is not None:
+                    outputs["events"] = batch_data["event"]
 
             evaluator.add_data(outputs)
             progress_bar.prog(i, len(self.test_loader), 0, 0)

@@ -111,4 +111,9 @@ class AQA(nn.Module):
         if self.norm_score:
             self.denormalize(outputs)
 
+        # Pass apparatus/event id through to the evaluator for per-event
+        # metrics (FineGym). Absent for other datasets -> global metrics.
+        if "event" in batch_data and batch_data["event"] is not None:
+            outputs["events"] = batch_data["event"]
+
         return outputs

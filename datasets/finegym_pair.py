@@ -97,6 +97,7 @@ class FineGymPair(FineGym):
             "score": score,
             "difficulty": difficulty,
             "completeness": score / difficulty,
+            "event": int(sample["event"]),
         }
 
         if self.phase == "train":

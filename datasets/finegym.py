@@ -362,6 +362,7 @@ class FineGym(torch.utils.data.Dataset):
             "score": score,
             "difficulty": difficulty,
             "completeness": score / difficulty,
+            "event": int(record["event"]),
         }
         return data
 

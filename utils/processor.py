@@ -586,6 +586,51 @@ class Processor(object):
 
             self.logger.info(f"Results saved to {results_path}", level=1)
 
+        # Per-event breakdown (FineGym). One row per event, linked to the same
+        # run by timestamp/config/exp. Absent for datasets without event ids.
+        per_event = getattr(evaluator, "per_event", None)
+        if per_event:
+            per_event_path = os.path.join(
+                self.results_save_dir, "stat_best_res_per_event.csv"
+            )
+            if not os.path.exists(per_event_path):
+                with open(per_event_path, mode="w", newline="") as file:
+                    writer = csv.writer(file)
+                    writer.writerow(
+                        [
+                            "timestamp",
+                            "config_name",
+                            "exp_name",
+                            "event",
+                            "n",
+                            "srcc",
+                            "l2",
+                            "rl2",
+                        ]
+                    )
+                self.logger.info(
+                    f"Create per-event results file {per_event_path}", level=1
+                )
+            with open(per_event_path, mode="a", newline="") as file:
+                writer = csv.writer(file)
+                for name in sorted(per_event):
+                    m = per_event[name]
+                    writer.writerow(
+                        [
+                            self.args.timestamp,
+                            self.config_name,
+                            self.exp_name,
+                            name,
+                            m["n"],
+                            "" if m["srcc"] is None else f"{m['srcc']:.4f}",
+                            f"{m['l2']:.4f}",
+                            f"{m['rl2']:.4f}",
+                        ]
+                    )
+            self.logger.info(
+                f"Per-event results saved to {per_event_path}", level=1
+            )
+
     def report_missing_data(self):
         """Log a consolidated report of samples skipped due to missing data.
 
