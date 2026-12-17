@@ -57,8 +57,14 @@ class AQA(nn.Module):
     def load_pretrained(self):
         if self.args.backbone_args is None:
             return
+        if getattr(self.backbone, "skip_pretrained_load", False):
+            return
 
-        pretrained_path = self.args.backbone_args["pretrained_path"]
+        pretrained_path = self.args.backbone_args.get("pretrained_path")
+        if not pretrained_path:
+            # Backbones such as the torchvision video models load their own
+            # ImageNet/Kinetics weights via ``pretrained: true``.
+            return
         log = "- Loading the pretrained weight from {}".format(pretrained_path)
         print_log(log, self.args.logger)
         self.backbone.load_state_dict(torch.load(pretrained_path))

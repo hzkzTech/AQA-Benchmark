@@ -12,6 +12,9 @@ from .t2cr_aqa import T2CR_AQA as t2cr_aqa
 
 # backbone
 from .backbone.i3d import I3D as i3d
+from .backbone.torchvision_video import R2Plus1D18 as r2plus1d_18
+from .backbone.torchvision_video import R3D18 as r3d_18
+from .backbone.torchvision_video import MC318 as mc3_18
 
 # neck
 from .neck.avg import AVG as avg
